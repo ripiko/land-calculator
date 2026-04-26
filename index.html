@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Расчёт площади участка</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 290px 1fr; min-height: 100vh; }
+.sidebar { background: #fff; border-right: 1px solid rgba(0,0,0,0.1); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; }
+.sidebar h1 { font-size: 15px; font-weight: 500; }
+.section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #999; margin-bottom: 6px; }
+.upload-zone { border: 1.5px dashed rgba(0,0,0,0.2); border-radius: 8px; padding: 10px; text-align: center; cursor: pointer; font-size: 12px; color: #666; background: #fafafa; transition: all 0.15s; }
+.upload-zone:hover { border-color: #639922; color: #1a1a1a; }
+.divider { height: 1px; background: rgba(0,0,0,0.08); }
+.mode-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.1); background: #fafafa; cursor: pointer; font-size: 13px; font-family: inherit; color: #1a1a1a; width: 100%; text-align: left; transition: all 0.15s; }
+.mode-btn:hover { background: #f0f0f0; }
+.mode-btn.green.active { background: #EAF3DE; color: #3B6D11; border-color: #97C459; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: #639922; }
+.close-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid #97C459; background: #EAF3DE; cursor: pointer; font-size: 12px; font-family: inherit; color: #3B6D11; font-weight: 500; width: 100%; transition: all 0.15s; }
+.close-btn:hover { background: #C0DD97; }
+.add-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid #B5D4F4; background: #E6F1FB; cursor: pointer; font-size: 12px; font-family: inherit; color: #185FA5; font-weight: 500; width: 100%; transition: all 0.15s; }
+.add-btn:hover { background: #B5D4F4; }
+.input-row { display: flex; align-items: center; gap: 8px; }
+.input-row label { font-size: 13px; color: #666; flex-shrink: 0; }
+.input-row input { flex: 1; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.15); background: #fafafa; color: #1a1a1a; font-family: inherit; min-width: 0; }
+.input-row input:focus { outline: none; border-color: #639922; }
+.input-row span { font-size: 12px; color: #666; flex-shrink: 0; }
+.stats { display: flex; flex-direction: column; gap: 6px; }
+.stat-card { background: #fafafa; border-radius: 8px; padding: 10px 12px; }
+.stat-card .st-label { font-size: 11px; color: #666; margin-bottom: 3px; }
+.stat-card .st-value { font-size: 20px; font-weight: 500; }
+.stat-card.green .st-value { color: #3B6D11; }
+.stat-card.red .st-value { color: #A32D2D; }
+.stat-card.blue .st-value { color: #185FA5; }
+.buildings-list { display: flex; flex-direction: column; gap: 4px; }
+.building-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.1); background: #fafafa; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+.building-item:hover { border-color: #F09595; background: #FFF5F5; }
+.building-item.active-building { border-color: #E24B4A; background: #FCEBEB; color: #A32D2D; }
+.building-item.drawing { border-color: #FAC775; background: #FAEEDA; color: #633806; }
+.building-del { margin-left: auto; opacity: 0.5; font-size: 14px; cursor: pointer; line-height: 1; flex-shrink: 0; }
+.building-del:hover { opacity: 1; color: #A32D2D; }
+.action-btn { padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.12); background: #fafafa; cursor: pointer; font-size: 12px; font-family: inherit; color: #666; width: 100%; transition: all 0.15s; }
+.action-btn:hover { background: #f0f0f0; }
+.action-btn.danger:hover { background: #FCEBEB; color: #A32D2D; border-color: #F09595; }
+.canvas-area { position: relative; overflow: hidden; background: #e8e8e8; }
+canvas { display: block; }
+.hint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.65); color: #fff; font-size: 12px; padding: 6px 14px; border-radius: 20px; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div>
+      <h1>Расчёт площади участка</h1>
+    </div>
+
+    <div>
+      <div class="section-label">1. Изображение</div>
+      <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+        <span id="uploadText">Нажмите для загрузки плана</span>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">2. Граница участка</div>
+      <button class="mode-btn green active" id="btnGreen" onclick="setMode('green')">
+        <span class="dot"></span> Рисовать границу участка
+      </button>
+      <div id="closeGreenWrap" style="display:none;margin-top:6px;">
+        <button class="close-btn" onclick="closeGreen()">Замкнуть границу участка</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">3. Строения / исключения</div>
+      <div class="buildings-list" id="buildingsList"></div>
+      <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">
+        <button class="add-btn" onclick="addBuilding()">+ Добавить строение</button>
+        <div id="closeRedWrap" style="display:none;">
+          <button class="close-btn" onclick="closeCurrentBuilding()">Замкнуть строение</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">4. Реальная площадь</div>
+      <div class="input-row">
+        <label>Участок:</label>
+        <input type="number" id="realArea" placeholder="18" min="0" step="0.1" oninput="recalc()">
+        <span>соток</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">Результат</div>
+      <div class="stats">
+        <div class="stat-card green">
+          <div class="st-label">Общая площадь</div>
+          <div class="st-value" id="statTotal">— сот.</div>
+        </div>
+        <div class="stat-card red">
+          <div class="st-label">Строения / исключения</div>
+          <div class="st-value" id="statExcl">— сот.</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="st-label">Чистая полезная площадь</div>
+          <div class="st-value" id="statNet">— сот.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <button class="action-btn danger" onclick="clearAll()">Сбросить всё</button>
+    </div>
+  </div>
+
+  <div class="canvas-area" id="canvasArea">
+    <canvas id="mainCanvas"></canvas>
+    <div class="hint" id="hint">Загрузите изображение участка</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+const canvasArea = document.getElementById('canvasArea');
+const hint = document.getElementById('hint');
+
+let img = null;
+let zoom = 1, imgOffX = 0, imgOffY = 0, viewOffX = 0, viewOffY = 0;
+let mode = 'green';
+
+let greenPts = [];
+let greenClosed = false;
+
+let buildings = [];
+let activeBuilding = -1;
+
+const PALETTE = ['#E24B4A','#BA7517','#185FA5','#3B6D11','#993556','#533AB7','#0F6E56','#A32D2D'];
+const PALETTE_FILL = ['rgba(226,75,74,0.18)','rgba(186,117,23,0.18)','rgba(24,95,165,0.18)','rgba(59,109,17,0.18)','rgba(153,53,86,0.18)','rgba(83,58,183,0.18)','rgba(15,110,86,0.18)','rgba(163,45,45,0.18)'];
+
+let dragging = null;
+let hovering = null;
+let panning = false, panStart = null;
+const POINT_R = 7;
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const image = new Image();
+    image.onload = () => {
+      img = image;
+      fitImage();
+      draw();
+      document.getElementById('uploadText').textContent = file.name;
+      updateHint();
+    };
+    image.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+function fitImage() {
+  const aW = canvasArea.clientWidth, aH = canvasArea.clientHeight;
+  canvas.width = aW; canvas.height = aH;
+  const scX = aW / img.width, scY = aH / img.height;
+  zoom = Math.min(scX, scY) * 0.92;
+  imgOffX = (aW - img.width * zoom) / 2;
+  imgOffY = (aH - img.height * zoom) / 2;
+  viewOffX = 0; viewOffY = 0;
+}
+
+function toCanvas(px, py) {
+  return { x: px * zoom + imgOffX + viewOffX, y: py * zoom + imgOffY + viewOffY };
+}
+function toImg(cx, cy) {
+  return { x: (cx - imgOffX - viewOffX) / zoom, y: (cy - imgOffY - viewOffY) / zoom };
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btnGreen').classList.toggle('active', m === 'green');
+  if (m === 'green') activeBuilding = -1;
+  renderBuildingsList();
+  updateHint();
+  draw();
+}
+
+function addBuilding() {
+  const idx = buildings.length;
+  buildings.push({ pts: [], closed: false });
+  activeBuilding = idx;
+  mode = 'red';
+  document.getElementById('btnGreen').classList.remove('active');
+  renderBuildingsList();
+  updateHint();
+  draw();
+}
+
+function selectBuilding(idx) {
+  activeBuilding = idx;
+  mode = 'red';
+  document.getElementById('btnGreen').classList.remove('active');
+  renderBuildingsList();
+  updateHint();
+  draw();
+}
+
+function deleteBuilding(idx) {
+  buildings.splice(idx, 1);
+  if (activeBuilding >= buildings.length) activeBuilding = buildings.length - 1;
+  if (buildings.length === 0) { activeBuilding = -1; mode = 'green'; document.getElementById('btnGreen').classList.add('active'); }
+  renderBuildingsList();
+  recalc();
+  draw();
+  updateHint();
+}
+
+function closeGreen() {
+  if (greenPts.length < 3) return;
+  greenClosed = true;
+  document.getElementById('closeGreenWrap').style.display = 'none';
+  updateHint();
+  draw();
+  recalc();
+}
+
+function closeCurrentBuilding() {
+  if (activeBuilding < 0) return;
+  const b = buildings[activeBuilding];
+  if (b.pts.length < 3) return;
+  b.closed = true;
+  renderBuildingsList();
+  updateHint();
+  draw();
+  recalc();
+}
+
+function renderBuildingsList() {
+  const list = document.getElementById('buildingsList');
+  list.innerHTML = '';
+  buildings.forEach((b, i) => {
+    const el = document.createElement('div');
+    el.className = 'building-item' + (i === activeBuilding ? (b.closed ? ' active-building' : ' drawing') : '');
+    const color = PALETTE[i % PALETTE.length];
+    el.innerHTML = `<span style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0;display:inline-block;"></span>
+      <span>Строение ${i + 1}${b.closed ? '' : ' (рисую...)'}</span>
+      <span class="building-del" onclick="event.stopPropagation();deleteBuilding(${i})">✕</span>`;
+    el.onclick = () => selectBuilding(i);
+    list.appendChild(el);
+  });
+  const closeWrap = document.getElementById('closeRedWrap');
+  const showClose = activeBuilding >= 0 && !buildings[activeBuilding]?.closed && buildings[activeBuilding]?.pts.length >= 3;
+  closeWrap.style.display = showClose ? 'block' : 'none';
+}
+
+function updateHint() {
+  if (!img) { hint.textContent = 'Загрузите изображение участка'; return; }
+  if (mode === 'green') {
+    if (greenClosed) hint.textContent = 'Граница участка задана. Тяните точки для редактирования';
+    else if (greenPts.length === 0) hint.textContent = 'Кликайте по границам участка';
+    else if (greenPts.length < 3) hint.textContent = `Поставьте ещё ${3 - greenPts.length} точки`;
+    else hint.textContent = 'Добавляйте точки или нажмите «Замкнуть границу участка»';
+  } else {
+    if (activeBuilding < 0) { hint.textContent = 'Нажмите «+ Добавить строение»'; return; }
+    const b = buildings[activeBuilding];
+    if (b.closed) hint.textContent = `Строение ${activeBuilding + 1}: тяните точки для редактирования`;
+    else if (b.pts.length === 0) hint.textContent = `Строение ${activeBuilding + 1}: кликайте по контуру`;
+    else if (b.pts.length < 3) hint.textContent = `Ещё ${3 - b.pts.length} точки для строения ${activeBuilding + 1}`;
+    else hint.textContent = `Строение ${activeBuilding + 1}: добавляйте точки или замкните`;
+  }
+}
+
+function drawPoly(pts, closed, strokeColor, fillColor) {
+  if (pts.length === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  const first = toCanvas(pts[0].x, pts[0].y);
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < pts.length; i++) {
+    const p = toCanvas(pts[i].x, pts[i].y);
+    ctx.lineTo(p.x, p.y);
+  }
+  if (closed) ctx.closePath();
+  if (closed && fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2;
+  ctx.setLineDash(closed ? [] : [6, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  pts.forEach((pt, i) => {
+    const p = toCanvas(pt.x, pt.y);
+    const isHov = hovering && hovering.pts === pts && hovering.idx === i;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, isHov ? POINT_R + 2 : POINT_R, 0, Math.PI * 2);
+    ctx.fillStyle = strokeColor;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = '600 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, p.x, p.y);
+  });
+  ctx.restore();
+}
+
+function draw() {
+  const aW = canvasArea.clientWidth, aH = canvasArea.clientHeight;
+  canvas.width = aW; canvas.height = aH;
+  ctx.clearRect(0, 0, aW, aH);
+  if (img) {
+    ctx.drawImage(img, imgOffX + viewOffX, imgOffY + viewOffY, img.width * zoom, img.height * zoom);
+  }
+  drawPoly(greenPts, greenClosed, '#639922', 'rgba(99,153,34,0.15)');
+  buildings.forEach((b, i) => {
+    drawPoly(b.pts, b.closed, PALETTE[i % PALETTE.length], PALETTE_FILL[i % PALETTE_FILL.length]);
+  });
+}
+
+function getAllPointSets() {
+  const sets = [{ pts: greenPts }];
+  buildings.forEach(b => sets.push({ pts: b.pts }));
+  return sets;
+}
+
+function getNearPoint(cx, cy) {
+  const sets = getAllPointSets();
+  for (const set of sets) {
+    for (let i = 0; i < set.pts.length; i++) {
+      const p = toCanvas(set.pts[i].x, set.pts[i].y);
+      if (Math.hypot(cx - p.x, cy - p.y) < POINT_R + 5) {
+        return { pts: set.pts, idx: i };
+      }
+    }
+  }
+  return null;
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (!img) return;
+  const rect = canvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+  const near = getNearPoint(cx, cy);
+  if (near) { dragging = near; return; }
+  if (e.altKey) { panning = true; panStart = { x: cx - viewOffX, y: cy - viewOffY }; return; }
+  const ip = toImg(cx, cy);
+  if (mode === 'green' && !greenClosed) {
+    greenPts.push(ip);
+    document.getElementById('closeGreenWrap').style.display = greenPts.length >= 3 ? 'block' : 'none';
+    updateHint(); draw(); recalc();
+  } else if (mode === 'red' && activeBuilding >= 0 && !buildings[activeBuilding].closed) {
+    buildings[activeBuilding].pts.push(ip);
+    renderBuildingsList();
+    updateHint(); draw(); recalc();
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+  if (dragging) {
+    const ip = toImg(cx, cy);
+    dragging.pts[dragging.idx] = ip;
+    draw(); recalc(); return;
+  }
+  if (panning) {
+    viewOffX = cx - panStart.x; viewOffY = cy - panStart.y; draw(); return;
+  }
+  hovering = getNearPoint(cx, cy);
+  canvas.style.cursor = hovering ? 'grab' : 'crosshair';
+  draw();
+});
+
+canvas.addEventListener('mouseup', () => { dragging = null; panning = false; });
+canvas.addEventListener('mouseleave', () => { dragging = null; panning = false; hovering = null; draw(); });
+
+canvas.addEventListener('wheel', e => {
+  if (!img) return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+  const delta = e.deltaY < 0 ? 1.1 : 0.9;
+  const newZoom = Math.max(0.1, Math.min(10, zoom * delta));
+  const ratio = newZoom / zoom;
+  imgOffX = cx - (cx - imgOffX) * ratio;
+  imgOffY = cy - (cy - imgOffY) * ratio;
+  zoom = newZoom;
+  draw();
+}, { passive: false });
+
+function shoelace(pts) {
+  let area = 0;
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    area += pts[i].x * pts[j].y;
+    area -= pts[j].x * pts[i].y;
+  }
+  return Math.abs(area) / 2;
+}
+
+function recalc() {
+  const realStr = document.getElementById('realArea').value;
+  const realSotki = parseFloat(realStr);
+  const gArea = greenClosed && greenPts.length >= 3 ? shoelace(greenPts) : 0;
+  const totalBldArea = buildings.reduce((sum, b) => sum + (b.closed && b.pts.length >= 3 ? shoelace(b.pts) : 0), 0);
+
+  if (!isNaN(realSotki) && realSotki > 0 && gArea > 0) {
+    const ratio = realSotki / gArea;
+    const exclSotki = totalBldArea * ratio;
+    const netSotki = Math.max(0, realSotki - exclSotki);
+    document.getElementById('statTotal').textContent = realSotki.toFixed(2) + ' сот.';
+    document.getElementById('statExcl').textContent = exclSotki.toFixed(2) + ' сот.';
+    document.getElementById('statNet').textContent = netSotki.toFixed(2) + ' сот.';
+  } else if (gArea > 0 && totalBldArea > 0) {
+    document.getElementById('statTotal').textContent = 'введите площадь';
+    document.getElementById('statExcl').textContent = (totalBldArea / gArea * 100).toFixed(1) + '% от уч.';
+    document.getElementById('statNet').textContent = '— сот.';
+  } else {
+    document.getElementById('statTotal').textContent = '— сот.';
+    document.getElementById('statExcl').textContent = '— сот.';
+    document.getElementById('statNet').textContent = '— сот.';
+  }
+}
+
+function clearAll() {
+  greenPts = []; greenClosed = false;
+  buildings = []; activeBuilding = -1;
+  mode = 'green';
+  document.getElementById('btnGreen').classList.add('active');
+  document.getElementById('closeGreenWrap').style.display = 'none';
+  renderBuildingsList();
+  updateHint(); draw(); recalc();
+}
+
+window.addEventListener('resize', () => { if (img) fitImage(); draw(); });
+
+const aW = canvasArea.clientWidth, aH = canvasArea.clientHeight;
+canvas.width = aW; canvas.height = aH;
+</script>
+</body>
+</html>
